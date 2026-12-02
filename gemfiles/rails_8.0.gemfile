@@ -8,5 +8,6 @@ gem "propshaft"
 gem "byebug"
 gem "rubocop-rails-omakase", require: false
 gem "rails", "~> 8.0"
+gem "json", "< 3"
 
 gemspec path: "../"
