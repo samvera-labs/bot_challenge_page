@@ -40,6 +40,53 @@ RSpec.describe BotChallengePage::BotChallengePageController, type: :controller d
     end
   end
 
+  describe ".bot_challenge_passed?" do
+    let(:config) { described_class.bot_challenge_config }
+    let(:session_data) do
+      {
+        described_class::SESSION_DATETIME_KEY    => Time.now.utc.iso8601,
+        described_class::SESSION_FINGERPRINT_KEY => config.session_valid_fingerprint.call(request)
+      }
+    end
+
+    it "is false with no session pass" do
+      expect(described_class.bot_challenge_passed?(request)).to be false
+    end
+
+    it "is true with a valid session pass" do
+      session[config.session_passed_key] = session_data
+
+      expect(described_class.bot_challenge_passed?(request)).to be true
+    end
+
+    it "is false if session pass is expired" do
+      session[config.session_passed_key] = session_data.merge(
+        described_class::SESSION_DATETIME_KEY => (Time.now - config.session_passed_good_for - 60).utc.iso8601
+      )
+
+      expect(described_class.bot_challenge_passed?(request)).to be false
+    end
+
+    it "is false if session pass fingerprint does not match request" do
+      session[config.session_passed_key] = session_data.merge(
+        described_class::SESSION_FINGERPRINT_KEY => "some other fingerprint"
+      )
+
+      expect(described_class.bot_challenge_passed?(request)).to be false
+    end
+
+    it "does not call after_session_passed" do
+      session[config.session_passed_key] = session_data
+
+      # hook is instance_exec'd on the controller, so close over a local
+      called = false
+      with_bot_challenge_config(described_class, after_session_passed: ->(_klass) { called = true }) do
+        expect(described_class.bot_challenge_passed?(request)).to be true
+      end
+      expect(called).to be false
+    end
+  end
+
   describe "#verify_challenge" do
     it "handles turnstile success" do
       turnstile_response = stub_turnstile_success
@@ -51,7 +98,7 @@ RSpec.describe BotChallengePage::BotChallengePageController, type: :controller d
       expect(session[described_class.bot_challenge_config.session_passed_key]).to be_present
       expect(Time.iso8601(session[described_class.bot_challenge_config.session_passed_key][described_class::SESSION_DATETIME_KEY])).to be_within(60).of(Time.now.utc)
 
-      expect(described_class._bot_detect_passed_good?(controller)).to be true
+      expect(described_class.bot_challenge_passed?(controller.request)).to be true
     end
 
     it "handles turnstile failure" do

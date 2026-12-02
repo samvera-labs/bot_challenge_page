@@ -49,11 +49,12 @@ module BotChallengePage
         end
       end
 
-      # Does the session already contain a bot detect pass that is good for this request
-      # Tie to IP address to prevent session replay shared among IPs
-      def _bot_detect_passed_good?(controller)
-        request = controller.request
-
+      # Does the session already contain a bot detect pass that is good for this request?
+      #
+      # Does make sure any cookie/session pass is valid for this client/request and not
+      # expired.
+      #
+      def bot_challenge_passed?(request)
         session_data = request.session[self.bot_challenge_config.session_passed_key]
 
         return false unless session_data && session_data.kind_of?(Hash)
@@ -63,9 +64,17 @@ module BotChallengePage
         fingerprint   = session_data[self::SESSION_FINGERPRINT_KEY]
 
         (Time.now - Time.iso8601(datetime) < self.bot_challenge_config.session_passed_good_for ) &&
-        (fingerprint == self.bot_challenge_config.session_valid_fingerprint.call(request)) &&
-        # not a real condition, just to call our hook on passed
-        (controller.instance_exec(self, &self.bot_challenge_config.after_session_passed) || true)
+        (fingerprint == self.bot_challenge_config.session_valid_fingerprint.call(request))
+      end
+
+      # Used by the guard action: #bot_challenge_passed?, and if so also calls the
+      # after_session_passed hook. Has side effects (the hook), so app code that just wants
+      # to check should use #bot_challenge_passed? instead.
+      def _bot_detect_passed_good?(controller)
+        return false unless bot_challenge_passed?(controller.request)
+
+        controller.instance_exec(self, &self.bot_challenge_config.after_session_passed)
+        true
       end
     end
   end

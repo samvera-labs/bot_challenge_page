@@ -1,5 +1,9 @@
 ##
 
+## 1.3.0
+
+* Add public `bot_challenge_page_class.bot_challenge_passed?(request)`: public API to check whether the session has a valid challenge pass. https://github.com/samvera-labs/bot_challenge_page/pull/24
+
 ## 1.2.0
 
 * gemspec allow newly released http-rb 6.x https://github.com/samvera-labs/bot_challenge_page/pull/23
